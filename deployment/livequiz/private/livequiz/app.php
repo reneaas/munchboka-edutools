@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Deployed beside the existing private Jeopardy application, not its credentials.
 if (!function_exists('jp_db')) require __DIR__ . '/../app.php';
+require_once __DIR__ . '/admin.php';
 require_once __DIR__ . '/teams.php';
 require_once __DIR__ . '/lightning.php';
 require_once __DIR__ . '/race.php';

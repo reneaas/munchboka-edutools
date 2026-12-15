@@ -6,8 +6,83 @@
     animation: none;
 }
 .popup-code-window .ui-dialog-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     cursor: move;
     touch-action: none;
+}
+.popup-code-window .ui-dialog-title {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    float: none;
+}
+
+/* Match the editor's outlined pill buttons, retaining jQuery UI's close label. */
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    gap: 0.4em;
+    width: auto;
+    height: auto;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.4rem 0.9rem;
+    border: 1.5px solid rgba(239, 68, 68, 0.5);
+    border-radius: 999px;
+    background: transparent;
+    color: #991b1b;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-indent: 0;
+    box-shadow: none;
+    transform: none;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close::before {
+    content: "\00d7";
+    position: static;
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 1.25em;
+    line-height: 1;
+    transform: none;
+}
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close::after,
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close .ui-icon {
+    display: none;
+}
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close:hover {
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(239, 68, 68, 0.75);
+}
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close:active {
+    background: rgba(239, 68, 68, 0.16);
+}
+.ui-dialog.popup-code-window .ui-dialog-titlebar-close:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+[data-mode="dark"] .popup-code-window .ui-dialog-titlebar-close {
+    color: #fca5a5;
+}
+@media (prefers-color-scheme: dark) {
+    [data-mode="auto"] .popup-code-window .ui-dialog-titlebar-close {
+        color: #fca5a5;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-dialog.popup-code-window .ui-dialog-titlebar-close {
+        transition: none;
+    }
 }
 .popup-code-window .popup-code-content.ui-dialog-content {
     padding: 12px !important;

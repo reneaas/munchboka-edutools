@@ -1,0 +1,24 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});try{
+ const page=await browser.newPage(),base=process.env.LIVEQUIZ_BASE||'http://127.0.0.1:8798';
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/_test_login.php');
+ await page.getByRole('heading',{name:'Mine quizer',exact:true}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Administrer quizer'}).count(),0);
+ const saved=await page.evaluate(async()=>{const b=await(await fetch('?api=bootstrap')).json();const r=await fetch('?api=save',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':b.csrf},body:JSON.stringify({content:{title:'Cleanup browser test',questions:[{type:'single',prompt:'A?',code:'',youtube:'',image:null,seconds:30,options:['A','B'],correct:[0],accepted:[]}]}})});return r.json()});
+ assert.ok(saved.id);
+ assert.equal(await page.evaluate(async()=> (await fetch('?api=admin-quizzes')).status),403);
+ await page.goto(base+'/_test_code.php?email=reasa008%40osloskolen.no');
+ const verified=await page.evaluate(async()=>{const b=await(await fetch('index.php?api=bootstrap')).json();return (await fetch('index.php?api=verify',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':b.csrf},body:JSON.stringify({code:'12345678'})})).status;});
+ assert.equal(verified,200);await page.goto(base+'/?admin=1');
+ await page.getByRole('heading',{name:'Cleanup browser test',exact:true}).waitFor();
+ await page.getByRole('link',{name:'Administrer quizer'}).waitFor();
+ assert.equal(await page.evaluate(async id=>{const r=await fetch('?api=admin-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,revision:1})});return r.status},saved.id),403);
+ page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'Slett quiz',exact:true}).click();
+ await page.getByRole('heading',{name:'Cleanup browser test',exact:true}).waitFor();
+ page.once('dialog',dialog=>{assert.ok(dialog.message().includes('test@osloskolen.no'));return dialog.accept()});
+ await page.getByRole('button',{name:'Slett quiz',exact:true}).click();
+ await page.getByText('Ingen quizer funnet.',{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);console.log('Admin browser: visibility, authorization, CSRF, cancel and confirmed deletion passed');
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

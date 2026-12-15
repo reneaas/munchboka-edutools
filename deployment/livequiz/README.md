@@ -5,6 +5,31 @@ Uses PHP 8.4 and the **existing Jeopardy MySQL database**. No second database,
 WebSocket subscription, Node server or build step is required on the host.
 Deployment status is recorded at the end of this file.
 
+## Quiz administration
+
+The verified account `reasa008@osloskolen.no` is the site administrator. After
+this change is deployed, sign in and choose **Administrer quizer** in the header
+(or open `?admin=1`). Search by title or owner email, then choose **Slett quiz**
+and confirm the title and owner. The list includes private and unfinished quizzes,
+with 50 results per page. Question content is not exposed by the admin list.
+
+Admin permission is checked against the authenticated user's current database
+email on every request in `private/livequiz/admin.php`; client-supplied roles and
+session email do not grant access. Changing administrators requires editing that
+server-owned allowlist and deploying it. There is no database migration.
+
+Deletion is permanent, removes the quiz from its owner's folder, and invalidates
+public access and share links. Existing game snapshots and media remain intact.
+A revision check prevents deletion when a quiz has changed since the list loaded.
+Ordinary users retain deletion of their own quizzes under **Mine quizer**.
+
+Validation: `php deployment/livequiz/tests/admin.php` checks permissions, private
+quiz cleanup, stale revisions, share links and preservation of started games;
+`tests/folders.php` covers ordinary library behavior. `tests/admin-browser.cjs`
+uses the disposable `tests/prepare-local.py` fixture to check admin navigation,
+API authorization, CSRF protection, cancellation and confirmed deletion. This
+change is local until deployed through the existing deployment workflow.
+
 ## Class Battle (local implementation)
 
 Choose **Class Battle** in the host lobby's **Spilltype** selector. The main class

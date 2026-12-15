@@ -26,7 +26,7 @@ if ($action !== null) {
     try {
         if (!is_string($action)) throw new DomainException('Ugyldig forespørsel.');
         $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-        $mutations = ['copy','save','create','join','control','answer','upload','send','verify','password-login','set-password','logout','delete','share','shared-start','public-start','organize','lightning-answer','race-answer','battle-manage','battle-join'];
+        $mutations = ['admin-delete','copy','save','create','join','control','answer','upload','send','verify','password-login','set-password','logout','delete','share','shared-start','public-start','organize','lightning-answer','race-answer','battle-manage','battle-join'];
         if (in_array($action, $mutations, true) !== $post) throw new DomainException('Ugyldig metode.');
         if ($post && !hash_equals($csrf, $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) lq_response(['error'=>'Siden er utløpt. Åpne en ny fane og logg inn igjen. Behold denne fanen med arbeidet ditt.'], 403);
         if (in_array($action, ['join','shared-start','public-start'], true)) {
@@ -44,13 +44,14 @@ if ($action !== null) {
                 if (session_status()===PHP_SESSION_ACTIVE) $_SESSION=['csrf'=>$csrf];
             }
         }
-        if ($action === 'bootstrap') lq_response(['uid'=>$uid, 'csrf'=>$csrf, 'pending'=>isset($_SESSION['email_pending']), 'can_set_password'=>$uid && time()-(int)($_SESSION['email_verified_at'] ?? 0)<=600]);
-        $teacherActions = ['library','quiz','copy','save','create','upload','delete','share','organize'];
+        if ($action === 'bootstrap') lq_response(['uid'=>$uid, 'is_admin'=>lq_is_admin($db,$uid), 'csrf'=>$csrf, 'pending'=>isset($_SESSION['email_pending']), 'can_set_password'=>$uid && time()-(int)($_SESSION['email_verified_at'] ?? 0)<=600]);
+        $teacherActions = ['admin-quizzes','admin-delete','library','quiz','copy','save','create','upload','delete','share','organize'];
         if (in_array($action, $teacherActions, true) && !$uid) lq_response(['error'=>'Logg inn på quiz.munchboka.no i en ny fane først.'], 401);
 
         if ($post && in_array($action, $teacherActions, true) && isset($_SERVER['HTTP_X_EDITOR_OWNER']) && $_SERVER['HTTP_X_EDITOR_OWNER'] !== (string)$uid) {
             lq_response(['error'=>'Logg inn med samme konto som åpnet quizen.'], 403);
         }
+        if (in_array($action, ['admin-quizzes','admin-delete'], true) && !lq_is_admin($db,$uid)) lq_response(['error'=>'Bare administratorer har tilgang.'],403);
         $input = [];
         if ($post && $action !== 'upload') {
             $raw = file_get_contents('php://input', false, null, 0, 1100001);
@@ -83,6 +84,8 @@ if ($action !== null) {
                 $public=lq_public_quiz($db,jp_text($_GET['id'] ?? '',32));
                 lq_response(['title'=>$public['title'],'total'=>count(lq_playable_content(json_decode($public['content'],true,32,JSON_THROW_ON_ERROR),false)['questions'])]);
             case 'public-start': lq_response(lq_public_start($db,jp_text($input['id'] ?? '',32),jp_text($input['host_token'] ?? '',64)));
+            case 'admin-quizzes': lq_response(lq_admin_quizzes($db,$uid,jp_text($_GET['q'] ?? '',180),(int)($_GET['page'] ?? 0)));
+            case 'admin-delete': lq_response(lq_admin_delete($db,$uid,$input));
             case 'library': lq_response(lq_library($db, $uid));
             case 'organize': lq_response(lq_organize($db, $uid, $input));
             case 'quiz': $q = lq_quiz($db, $uid, jp_text($_GET['id'] ?? '', 32)); lq_response(['id'=>$q['id'], 'revision'=>(int)$q['revision'], 'content'=>json_decode($q['content'], true, 32, JSON_THROW_ON_ERROR)]);

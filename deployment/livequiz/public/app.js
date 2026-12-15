@@ -3,7 +3,7 @@
   'use strict';
   const app = document.querySelector('#app'), notice = document.querySelector('#notice');
   const params = new URLSearchParams(location.search);
-  let canSetPassword=false, accountSetup=params.has('setup');
+  let isAdmin=false, canSetPassword=false, accountSetup=params.has('setup');
   let csrf = '', uid = 0, pending = false, dirty = false, uploads = 0;
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
   function ruleList(items) {
@@ -213,6 +213,30 @@
     }
     app.append(grid);
     if(data.rooms.length){app.append(el('h2','Siste spill · tilgjengelig i seks timer'));for(const r of data.rooms)app.append(link('Spill '+r.pin+(r.phase==='finished'?' · avsluttet':' · åpne'),'?host='+r.id));}
+  }
+  async function adminQuizzes(search='',page=0) {
+    app.replaceChildren(el('h1','Administrer quizer'));
+    if(!isAdmin){app.append(el('p','Bare administratorer har tilgang.'),link('Logg inn','?login=1'));return;}
+    const data=await api('admin-quizzes',undefined,{q:search,page});
+    const form=el('form'),input=field('Søk etter tittel eller e-post',search,()=>{}),submit=el('button','Søk');submit.type='submit';
+    input.querySelector('input').maxLength=180;
+    form.append(input,submit);form.onsubmit=async event=>{event.preventDefault();try{await adminQuizzes(input.querySelector('input').value);}catch(e){error(e);}};
+    app.append(el('p','Sletting er permanent. Delingslenker slutter å virke. Spill som allerede er startet, beholdes.','hint'),form,el('p',data.total+' quizer'));
+    const grid=el('div',undefined,'library');
+    for(const q of data.quizzes){
+      const card=el('article',undefined,'card');
+      card.append(el('h2',q.title),el('p','Eier: '+q.owner_email),el('p','Sist endret: '+q.updated_at),button('Slett quiz',async()=>{
+        if(!confirm('Slette «'+q.title+'» som tilhører '+q.owner_email+'? Dette kan ikke angres.'))return;
+        await api('admin-delete',{id:q.id,revision:q.revision});
+        await adminQuizzes(search,data.quizzes.length===1&&page>0?page-1:page);
+      },'quiet'));grid.append(card);
+    }
+    app.append(grid);
+    if(!data.quizzes.length)app.append(el('p','Ingen quizer funnet.'));
+    const navigation=group();
+    if(page>0)navigation.append(button('Forrige',()=>adminQuizzes(search,page-1),'secondary'));
+    if((page+1)*50<data.total)navigation.append(button('Neste',()=>adminQuizzes(search,page+1),'secondary'));
+    app.append(navigation);
   }
   async function shareQuiz(q,card) {
     const data=await api('share',{id:q.id,enabled:true});
@@ -1194,5 +1218,5 @@
     await poll();
   }
   window.addEventListener('beforeunload',e=>{if(dirty||uploads){e.preventDefault();e.returnValue='';}});
-  (async()=>{const init=await api('bootstrap');csrf=init.csrf;uid=init.uid;pending=init.pending;canSetPassword=init.can_set_password;document.querySelector('#account-link').textContent=uid?'Min konto':'Logg inn';if(params.has('search'))await discover();else if(params.has('public'))await sharedQuiz(true);else if(params.has('share'))await sharedQuiz();else if(params.has('login'))login();else if(params.has('class-invite'))await joinClassHost();else if(params.has('cohost'))await room(true);else if(params.has('host'))await room(true);else if(params.has('room'))await room(false);else if(params.has('edit')||params.has('new'))await editor();else if(params.has('teacher'))await library();else home();})().catch(error);
+  (async()=>{const init=await api('bootstrap');csrf=init.csrf;uid=init.uid;isAdmin=init.is_admin===true;if(isAdmin)document.querySelector("header nav").append(link("Administrer quizer","?admin=1"));pending=init.pending;canSetPassword=init.can_set_password;document.querySelector('#account-link').textContent=uid?'Min konto':'Logg inn';if(params.has('admin'))await adminQuizzes();else if(params.has('search'))await discover();else if(params.has('public'))await sharedQuiz(true);else if(params.has('share'))await sharedQuiz();else if(params.has('login'))login();else if(params.has('class-invite'))await joinClassHost();else if(params.has('cohost'))await room(true);else if(params.has('host'))await room(true);else if(params.has('room'))await room(false);else if(params.has('edit')||params.has('new'))await editor();else if(params.has('teacher'))await library();else home();})().catch(error);
 })();

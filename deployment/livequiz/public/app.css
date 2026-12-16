@@ -222,24 +222,28 @@ nav{align-items:center;flex-wrap:wrap}
 .question-modal-footer .host-join-label{display:inline;font-size:14px}
 .question-modal-footer .host-join-site,.question-modal-footer .host-join-pin{font-size:clamp(20px,2.5vw,28px)}
 
+/* Keep vertical sorting lists at their natural size, including previews and results. */
+.question-modal{--question-scale:var(--teacher-scale,1)}
+.question-modal:has(.sorting-list,.sorting-options){--question-scale:1}
+
 /* Uniform question scaling also enlarges code, math and answer badges.
    Divide viewport constraints by zoom so the entire dialog stays on screen. */
 .question-modal:is(.teacher-modal,.participant-modal):is(.active-question-modal,.results-modal){
-  zoom:var(--teacher-scale,1);
-  max-width:calc((100vw - 32px) / var(--teacher-scale,1));
-  max-height:calc((100dvh - 32px) / var(--teacher-scale,1));
+  zoom:var(--question-scale,1);
+  max-width:calc((100vw - 32px) / var(--question-scale,1));
+  max-height:calc((100dvh - 32px) / var(--question-scale,1));
 }
 .question-modal:is(.teacher-modal,.participant-modal):is(.active-question-modal,.results-modal) .modal-header{
-  max-height:calc(35dvh / var(--teacher-scale,1));
+  max-height:calc(35dvh / var(--question-scale,1));
 }
 .question-modal:is(.teacher-modal,.participant-modal):is(.active-question-modal,.results-modal):has(.media-question-body){
-  height:calc((100dvh - 32px) / var(--teacher-scale,1));
+  height:calc((100dvh - 32px) / var(--question-scale,1));
 }
 .question-modal:is(.teacher-modal,.participant-modal).active-question-modal .media-question-body .option-card{
-  min-height:clamp(64px,calc(11dvh / var(--teacher-scale,1)),100px);
+  min-height:clamp(64px,calc(11dvh / var(--question-scale,1)),100px);
 }
 /* Footer controls stay comfortable to operate without taking space from the question. */
-.question-modal:is(.teacher-modal,.participant-modal):is(.active-question-modal,.results-modal) .question-modal-footer{zoom:calc(1 / var(--teacher-scale,1))}
+.question-modal:is(.teacher-modal,.participant-modal):is(.active-question-modal,.results-modal) .question-modal-footer{zoom:calc(1 / var(--question-scale,1))}
 @media(min-width:700px) and (max-height:600px){
   .question-modal:is(.teacher-modal,.participant-modal).active-question-modal .media-question-body .option-card{min-height:50px}
   .teacher-modal:is(.active-question-modal,.results-modal) .question-modal-footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
@@ -285,7 +289,7 @@ nav{align-items:center;flex-wrap:wrap}
 
 /* Image and video questions share the viewport width and side-by-side answers. */
 .question-modal:is(.active-question-modal,.results-modal):has(.media-question-body){
-  width:calc((100vw - 32px) / var(--teacher-scale,1));
+  width:calc((100vw - 32px) / var(--question-scale,1));
 }
 @media(min-width:900px){
   .teacher-modal:has(.media-question-body) .question-modal-footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 24px}

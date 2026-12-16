@@ -642,8 +642,9 @@
   }
   async function joinClassHost() {
     const room=params.get('class-invite'),key=new URLSearchParams(location.hash.slice(1)).get('invite')||'';
-    const open=async name=>{
-      const result=await api('battle-join',{room,key,name});
+    const open=async(name,resumeOnly=false)=>{
+      const result=await api('battle-join',{room,key,name,resume_only:resumeOnly});
+      if(result.needs_name)return;
       sessionStorage.setItem('lq-cohost-'+result.room,key);location.href='?cohost='+result.room;
     };
     app.replaceChildren(el('p','CLASS BATTLE','eyebrow'),el('h1','Bli med som medvert'),el('p','Elevene dine får en egen spillkode. Hovedverten styrer spørsmålene for alle klasser.'));
@@ -651,7 +652,7 @@
     const input=field('Klassenavn',name,v=>name=v);input.querySelector('input').required=true;input.querySelector('input').maxLength=80;
     const submit=el('button','Bli med som medvert');submit.type='submit';form.append(input,submit);app.append(form);
     form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;clearError();try{await open(name);}catch(err){error(err);}finally{submit.disabled=false;}};
-    if(sessionStorage.getItem('lq-cohost-'+room)===key)await open('');
+    await open('',true);
   }
   async function room(host) {
     const cohost=params.has('cohost'),canControl=host&&!cohost;
@@ -674,6 +675,7 @@
     }
     const battleLive=el('details',undefined,'battle-live'),battleTitle=el('summary','Class Battle'),battleScores=el('div');battleLive.append(battleTitle,battleScores);battleLive.hidden=true;app.append(battleLive);
     let battleRendered='';
+    const classNameDrafts=new Map();
     let classCodesDialog=null,classCodesRendered='';
     let state=null, rendered='', failures=0, online=false, offset=0, lastPoll=0, submit=null, ack=null, selection=null, submitting=false, hostClock=null, countdown=null;
     let polling=false, pollAgain=false, pollTimer=null, controlling=false, modeDirty=false, readModeSettings=null;
@@ -823,6 +825,8 @@
       }
       box.append(readiness);
       if(canControl){
+        const newName=field('Navn på ny klasse',classNameDrafts.get('new')||'',value=>classNameDrafts.set('new',value));newName.querySelector('input').maxLength=80;
+        box.append(group(newName,button('Opprett klasse',async()=>{await battleAction('invite',{name:newName.querySelector('input').value});classNameDrafts.delete('new');})),el('p','Opprett klasser her når dere er i samme rom. Hver klasse får en spillkode og en medvertlenke som kan deles senere.','hint'));
         box.append(button('Inviter medvert',()=>battleAction('invite')));
         const invitations=el('div',undefined,'battle-invitations');
         for(const invitation of s.battle.invitations||[]){
@@ -845,6 +849,12 @@
             }
           },'secondary');
           row.append(label,copyButton,copyStatus);
+          const className=field('Klassenavn for invitasjon '+invitation.number,classNameDrafts.get(invitation.key)??invitation.class_name??'',value=>classNameDrafts.set(invitation.key,value));className.querySelector('input').maxLength=80;
+          row.append(group(className,button(invitation.accepted?'Lagre klassenavn':'Opprett klasse',async()=>{
+            const name=className.querySelector('input').value;
+            await battleAction(invitation.accepted?'rename':'create-class',invitation.accepted?{class_id:invitation.class_id,name}:{key:invitation.key,name});
+            classNameDrafts.delete(invitation.key);
+          },'secondary')));
           if(!invitation.accepted)row.append(button('Trekk tilbake',()=>battleAction('revoke',{key:invitation.key}),'quiet'));
           invitations.append(row);
         }

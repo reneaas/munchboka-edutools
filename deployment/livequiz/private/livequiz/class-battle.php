@@ -18,7 +18,22 @@ function lq_battle_class(array $content, string $token): string {
 function lq_battle_write(PDO $db,array $room,array $content): void {
     lq_query($db,'UPDATE lq_rooms SET content=?, version=version+1 WHERE id=?',[json_encode($content,JSON_THROW_ON_ERROR),$room['id']]);
 }
+// Called inside the room transaction so class creation and invitation claiming are atomic.
+function lq_battle_add_class(PDO $db,array $room,array &$content,string $key,string $name): string {
+    $id=bin2hex(random_bytes(16));$pin=null;
+    for($i=0;$i<10;$i++){
+        // Leading zero reserves a disjoint six-digit namespace: main rooms use 100000–999999.
+        $candidate=sprintf('%06d',random_int(1,99999));
+        try{lq_query($db,'INSERT INTO lq_class_codes (pin,room_id,class_id) VALUES (?,?,?)',[$candidate,$room['id'],$id]);$pin=$candidate;break;}
+        catch(PDOException $e){if($e->getCode()!=='23000')throw $e;}
+    }
+    if($pin===null)throw new DomainException('Kunne ikke opprette klassekode. Prøv igjen.');
+    $content['_battle']['classes'][$id]=['name'=>$name,'pin'=>$pin,'host_hash'=>hash('sha256','cohost:'.$key)];
+    $content['_battle']['invites'][hash('sha256',$key)]=$id;
+    return $id;
+}
 function lq_battle_manage(PDO $db,int $uid,array $input,string $hostToken,string $cohostToken): array {
+    lq_battle_prepare($db);
     return lq_transaction($db,function()use($db,$uid,$input,$hostToken,$cohostToken){
         $room=lq_room($db,$input['room'] ?? '',true);$content=json_decode($room['content'],true,32,JSON_THROW_ON_ERROR);
         if (lq_game($content)!=='classbattle' || !isset($content['_battle'])) throw new DomainException('Dette er ikke en Class Battle.');
@@ -32,6 +47,15 @@ function lq_battle_manage(PDO $db,int $uid,array $input,string $hostToken,string
             $key=bin2hex(random_bytes(32));$content['_battle']['invites'][hash('sha256',$key)]=null;
             $content['_battle']['invitation_keys'][hash('sha256',$key)]=['key'=>$key,'number'=>++$content['_battle']['invitation_number']];
             $result=['key'=>$key];
+            if(array_key_exists('name',$input)){
+                $name=jp_text($input['name'],80);if($name==='')throw new DomainException('Skriv et klassenavn.');
+                $result['class']=lq_battle_add_class($db,$room,$content,$key,$name);
+            }
+        }elseif($action==='create-class'&&!$cohost){
+            $key=jp_text($input['key'] ?? '',64);$hash=hash('sha256',$key);
+            if(!array_key_exists($hash,$content['_battle']['invites'])||$content['_battle']['invites'][$hash]!==null)throw new DomainException('Invitasjonen er ugyldig eller allerede i bruk.');
+            $name=jp_text($input['name'] ?? '',80);if($name==='')throw new DomainException('Skriv et klassenavn.');
+            $result['class']=lq_battle_add_class($db,$room,$content,$key,$name);
         }elseif($action==='revoke'&&!$cohost){
             $hash=hash('sha256',jp_text($input['key'] ?? '',64));
             if(!array_key_exists($hash,$content['_battle']['invites'])||$content['_battle']['invites'][$hash]!==null)throw new DomainException('Bare ubrukte invitasjoner kan trekkes tilbake.');
@@ -40,8 +64,11 @@ function lq_battle_manage(PDO $db,int $uid,array $input,string $hostToken,string
             if(!is_bool($input['ready'] ?? null))throw new DomainException('Ugyldig klar-status.');
             $content['_battle']['classes'][$class]['ready']=$input['ready'];
         }elseif($action==='rename'){
+            $target=$input['class_id'] ?? $class;
+            if(!is_string($target)||!isset($content['_battle']['classes'][$target]))throw new DomainException('Klassen finnes ikke.');
+            if($cohost&&$target!==$class)throw new DomainException('Du kan bare endre navnet på din egen klasse.');
             $name=jp_text($input['name'] ?? '',80);if($name==='')throw new DomainException('Skriv et klassenavn.');
-            $content['_battle']['classes'][$class]['name']=$name;
+            $content['_battle']['classes'][$target]['name']=$name;
         }elseif($action==='kick'){
             $pid=lq_id($input['player'] ?? null);
             if(($content['_battle']['members'][$pid] ?? null)!==$class)throw new DomainException('Du kan bare fjerne deltakere fra din egen klasse.');
@@ -76,18 +103,10 @@ function lq_battle_join_host(PDO $db,array $input): array {
         // Reopening the same invitation resumes the same class, never duplicates it.
         $id=$content['_battle']['invites'][$hash];
         if($id!==null)return ['room'=>$room['id'],'class'=>$id];
+        if(($input['resume_only'] ?? false)===true)return ['needs_name'=>true];
         if($room['phase']!=='lobby'||$content['_battle']['locked'])throw new DomainException('Spillet har startet. Nye klasser kan ikke bli med nå.');
         $name=jp_text($input['name'] ?? '',80);if($name==='')throw new DomainException('Skriv et klassenavn.');
-        $id=bin2hex(random_bytes(16));$pin=null;
-        for($i=0;$i<10;$i++){
-            // Leading zero reserves a disjoint six-digit namespace: main rooms use 100000–999999.
-            $candidate=sprintf('%06d',random_int(1,99999));
-            try{lq_query($db,'INSERT INTO lq_class_codes (pin,room_id,class_id) VALUES (?,?,?)',[$candidate,$room['id'],$id]);$pin=$candidate;break;}
-            catch(PDOException $e){if($e->getCode()!=='23000')throw $e;}
-        }
-        if($pin===null)throw new DomainException('Kunne ikke opprette klassekode. Prøv igjen.');
-        $content['_battle']['classes'][$id]=['name'=>$name,'pin'=>$pin,'host_hash'=>hash('sha256','cohost:'.$key)];
-        $content['_battle']['invites'][$hash]=$id;lq_battle_write($db,$room,$content);
+        $id=lq_battle_add_class($db,$room,$content,$key,$name);lq_battle_write($db,$room,$content);
         return ['room'=>$room['id'],'class'=>$id];
     });
 }
@@ -138,7 +157,7 @@ function lq_battle_payload(PDO $db,array $room,array $state,?array $player,bool 
             foreach($battle['invitation_keys'] ?? [] as $hash=>$invitation){
                 if(!array_key_exists($hash,$battle['invites']))continue;
                 $cid=$battle['invites'][$hash];
-                $state['battle']['invitations'][]=$invitation+['accepted'=>$cid!==null,'class_name'=>$cid!==null?($battle['classes'][$cid]['name'] ?? null):null];
+                $state['battle']['invitations'][]=$invitation+['accepted'=>$cid!==null,'class_id'=>$cid,'class_name'=>$cid!==null?($battle['classes'][$cid]['name'] ?? null):null];
             }
         }
         $state['pin']=$battle['classes'][$mine]['pin'] ?? $room['pin'];

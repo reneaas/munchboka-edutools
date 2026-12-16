@@ -41,6 +41,13 @@ codes start with zero, which must be included. Existing eight-digit codes remain
 valid for their current sessions. Reopening an invitation resumes the same
 class rather than creating another. Invitations are for teachers, not students.
 
+The main host can also enter **Navn på ny klasse** and choose **Opprett klasse**
+to create a class and its student code immediately, without sending a link.
+Existing unused invitations have the same class-creation option. The host can
+rename any created class in its invitation card; co-hosts can rename their own
+class. Names can be changed in the lobby without changing codes or membership.
+Sharing the invitation later opens that existing class directly for its co-host.
+
 For classes sharing one room, choose **Vis alle klassekoder** in the host or
 co-host lobby. A responsive tile display shows every class name, student code
 (including leading zeroes), and live participant count. **Tilbake til lobbyen**

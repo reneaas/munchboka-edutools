@@ -21,11 +21,25 @@ const assert=require('node:assert/strict');
   const codeA=await main.locator('.lobby-code-summary .pin').innerText();
   const urls=[];
   for(let i=0;i<3;i++){
-   await main.getByRole('button',{name:'Inviter medvert',exact:true}).click();
+   if(i===0){
+    await main.getByLabel('Navn på ny klasse',{exact:true}).fill('Class B');
+    await main.getByRole('button',{name:'Opprett klasse',exact:true}).click();
+   }else await main.getByRole('button',{name:'Inviter medvert',exact:true}).click();
    await main.locator('.battle-invitation').nth(i).waitFor();
-   urls.push(await main.locator('.battle-invitation input').nth(i).inputValue());
+   urls.push(await main.locator('.battle-invitation input[readonly]').nth(i).inputValue());
   }
   assert.equal(new Set(urls).size,3);
+  const emptyInvitation=main.locator('.battle-invitation').nth(2);
+  await emptyInvitation.getByLabel('Klassenavn for invitasjon 3',{exact:true}).fill('Empty class');
+  await emptyInvitation.getByRole('button',{name:'Opprett klasse',exact:true}).click();
+  await main.getByText('Godtatt · Empty class',{exact:true}).waitFor();
+  const firstInvitation=main.locator('.battle-invitation').first();
+  await firstInvitation.getByLabel('Klassenavn for invitasjon 1',{exact:true}).fill('Host renamed B');
+  await firstInvitation.getByRole('button',{name:'Lagre klassenavn',exact:true}).click();
+  await main.getByText('Godtatt · Host renamed B',{exact:true}).waitFor();
+  await firstInvitation.getByLabel('Klassenavn for invitasjon 1',{exact:true}).fill('Class B');
+  await firstInvitation.getByRole('button',{name:'Lagre klassenavn',exact:true}).click();
+  await main.getByText('Godtatt · Class B',{exact:true}).waitFor();
   assert.equal(await main.getByRole('button',{name:'Kopier invitasjonslenke',exact:true}).count(),3);
   await main.context().grantPermissions(['clipboard-read','clipboard-write']);
   for(let i=0;i<3;i++){
@@ -34,29 +48,33 @@ const assert=require('node:assert/strict');
   }
   await main.screenshot({path:'/private/tmp/class-battle-invitations.png',fullPage:true});
   await main.reload();await wait(main,'LOBBY');
-  assert.deepEqual(await main.locator('.battle-invitation input').evaluateAll(inputs=>inputs.map(i=>i.value)),urls);
+  assert.deepEqual(await main.locator('.battle-invitation input[readonly]').evaluateAll(inputs=>inputs.map(i=>i.value)),urls);
   let invitationIndex=0;
   async function invite(name){
    const url=urls[invitationIndex++];
-   const p=await page();await p.goto(url);await p.getByLabel('Klassenavn').fill(name);await p.getByRole('button',{name:'Bli med som medvert',exact:true}).click();await wait(p,'LOBBY');
+   const p=await page();await p.goto(url);
+   if(name==='Class C'){await p.getByLabel('Klassenavn',{exact:true}).fill(name);await p.getByRole('button',{name:'Bli med som medvert',exact:true}).click();}
+   await wait(p,'LOBBY');
    assert.equal(await p.getByRole('button',{name:'Start første spørsmål',exact:true}).count(),0);
    assert.equal(await p.getByRole('button',{name:'Avslutt spillet',exact:true}).count(),0);
    return {page:p,url,code:await p.locator('.lobby-code-summary .pin').innerText()};
   }
   const b=await invite('Class B'),c=await invite('Class C'),d=await invite('Empty class');
+  await main.getByText('Godtatt · Class C',{exact:true}).waitFor();
   await main.getByText('Godtatt · Class B',{exact:true}).waitFor();
   await main.getByText('Godtatt · Empty class',{exact:true}).waitFor();
   await main.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
   await main.getByRole('dialog',{name:'Velg din klasse'}).waitFor();
-  assert.deepEqual(await main.locator('.class-code-tile h3').allTextContents(),['Class A','Class B','Class C','Empty class']);
-  assert.deepEqual(await main.locator('.class-code-pin').allTextContents(),[codeA,b.code,c.code,d.code]);
+  assert.deepEqual(await main.locator('.class-code-tile h3').allTextContents(),['Class A','Class B','Empty class','Class C']);
+  assert.deepEqual(await main.locator('.class-code-pin').allTextContents(),[codeA,b.code,d.code,c.code]);
   await main.waitForResponse(r=>r.url().includes('api=state'));
   assert.equal(await main.locator('.class-codes-dialog').isVisible(),true,'display stays open during polling');
   await main.keyboard.press('Escape');
   await main.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
   await main.getByRole('button',{name:'Tilbake til lobbyen',exact:true}).click();
   await b.page.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
-  assert.deepEqual(await b.page.locator('.class-code-pin').allTextContents(),[codeA,b.code,c.code,d.code]);
+  await b.page.locator('.class-code-tile').getByRole('heading',{name:'Class C',exact:true}).waitFor();
+  assert.deepEqual(await b.page.locator('.class-code-pin').allTextContents(),[codeA,b.code,d.code,c.code]);
   await b.page.setViewportSize({width:390,height:844});
   assert.equal(await b.page.evaluate(()=>{const d=document.querySelector('.class-codes-dialog');return d.scrollWidth<=d.clientWidth;}),true,'tile display fits mobile width');
   await b.page.setViewportSize({width:1280,height:900});

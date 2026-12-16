@@ -72,6 +72,7 @@
       : order.map((orig, pos) => ({label: q.options[orig], badge: pos + 1, count: d.counts[orig] || 0, ok: q.correct.includes(orig)}));
     const base = Math.max(1, text ? s.players : d.answered), chart = el('div', undefined, 'chart');
     if (q.type==='text') wrap.append(el('p', 'Riktig svar: ' + q.accepted.join(' · '), 'hint'));
+    if (q.type==='sort') wrap.append(el('h3', 'Riktig rekkefølge'), optionCards(q, q.correct, true));
     for (const r of rows) {
       const row = el('div', undefined, 'chart-row' + (r.ok ? ' correct' : '')), label = el('div', undefined, 'chart-label');
       if (r.badge) label.append(el('span', String(r.badge), 'option-badge'), rich(r.label)); else label.append(el('span', r.label));

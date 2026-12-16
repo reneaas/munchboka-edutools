@@ -45,6 +45,22 @@ const assert=require('node:assert/strict');
   }
   const b=await invite('Class B'),c=await invite('Class C'),d=await invite('Empty class');
   await main.getByText('Godtatt · Class B',{exact:true}).waitFor();
+  await main.getByText('Godtatt · Empty class',{exact:true}).waitFor();
+  await main.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
+  await main.getByRole('dialog',{name:'Velg din klasse'}).waitFor();
+  assert.deepEqual(await main.locator('.class-code-tile h3').allTextContents(),['Class A','Class B','Class C','Empty class']);
+  assert.deepEqual(await main.locator('.class-code-pin').allTextContents(),[codeA,b.code,c.code,d.code]);
+  await main.waitForResponse(r=>r.url().includes('api=state'));
+  assert.equal(await main.locator('.class-codes-dialog').isVisible(),true,'display stays open during polling');
+  await main.keyboard.press('Escape');
+  await main.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
+  await main.getByRole('button',{name:'Tilbake til lobbyen',exact:true}).click();
+  await b.page.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
+  assert.deepEqual(await b.page.locator('.class-code-pin').allTextContents(),[codeA,b.code,c.code,d.code]);
+  await b.page.setViewportSize({width:390,height:844});
+  assert.equal(await b.page.evaluate(()=>{const d=document.querySelector('.class-codes-dialog');return d.scrollWidth<=d.clientWidth;}),true,'tile display fits mobile width');
+  await b.page.setViewportSize({width:1280,height:900});
+  await b.page.getByRole('button',{name:'Tilbake til lobbyen',exact:true}).click();
   await b.page.getByRole('button',{name:'Klar',exact:true}).click();
   await main.getByText('1 av 3 medverter klare',{exact:true}).waitFor();
   await b.page.reload();await wait(b.page,'LOBBY');
@@ -58,10 +74,14 @@ const assert=require('node:assert/strict');
   // Opening an already claimed invitation resumes its class, even in a fresh tab.
   await b.page.goto(b.url);await wait(b.page,'LOBBY');
   const students=[];
+  await main.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
   for(const [className,code,n] of [['Class A',codeA,3],['Class B',b.code,2],['Class C',c.code,1]]){
    for(let i=0;i<n;i++){const p=await page();await p.goto(base+'/?pin='+code);await p.getByLabel('Kallenavn').fill(className+' '+i);await p.getByRole('button',{name:'Bli med',exact:true}).click();await wait(p,'LOBBY');assert.equal((await state(p)).battle.class_name,className);students.push({page:p,className,index:i});}
   }
   await main.waitForFunction(()=>document.querySelector('.battle-live').textContent.includes('3 elever'));
+  await main.locator('.class-code-tile').filter({has:main.getByRole('heading',{name:'Class A',exact:true})}).getByText('3 deltakere har blitt med',{exact:true}).waitFor();
+  await main.screenshot({path:'/private/tmp/class-battle-code-tiles.png'});
+  await main.getByRole('button',{name:'Tilbake til lobbyen',exact:true}).click();
   const before=await state(b.page);assert.equal(before.lobby_players.length,2);assert.equal(before.battle.results.length,1);
   // A co-host cannot bypass the read-only interface with an API request.
   const denied=await b.page.evaluate(async()=>{
@@ -73,8 +93,10 @@ const assert=require('node:assert/strict');
   assert.equal(await c.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'six-digit code fits mobile lobby');
   await c.page.screenshot({path:'/private/tmp/class-battle-mobile.png',fullPage:true});
   await c.page.setViewportSize({width:1280,height:900});
+  await c.page.getByRole('button',{name:'Vis alle klassekoder',exact:true}).click();
   await main.getByRole('button',{name:'Start første spørsmål',exact:true}).click();
   await Promise.all([main,b.page,c.page,...students.map(s=>s.page)].map(p=>wait(p,'QUESTION_ACTIVE')));
+  assert.equal(await c.page.locator('.class-codes-dialog').count(),0,'code display closes when the game starts');
   const initial=await Promise.all([main,b.page,c.page].map(state));
   for(const s of initial)assert.deepEqual(s.battle.music,initial[0].battle.music);
   const sources=await Promise.all([main,b.page,c.page].map(p=>p.evaluate(()=>window.__audios[0].src)));

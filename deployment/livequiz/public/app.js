@@ -674,6 +674,7 @@
     }
     const battleLive=el('details',undefined,'battle-live'),battleTitle=el('summary','Class Battle'),battleScores=el('div');battleLive.append(battleTitle,battleScores);battleLive.hidden=true;app.append(battleLive);
     let battleRendered='';
+    let classCodesDialog=null,classCodesRendered='';
     let state=null, rendered='', failures=0, online=false, offset=0, lastPoll=0, submit=null, ack=null, selection=null, submitting=false, hostClock=null, countdown=null;
     let polling=false, pollAgain=false, pollTimer=null, controlling=false, modeDirty=false, readModeSettings=null;
     let modeSaveTimer=null, modeSavePromise=null, modeRevision=0, removed=false, rosterRendered=null;
@@ -810,6 +811,7 @@
     function classLobby(s) {
       const box=el('section',undefined,'class-battle-lobby');
       box.append(el('h2','Class Battle · '+s.battle.class_name),el('p',cohost?'Venter på hovedverten. Vis denne koden til din klasse.':'Inviter andre klasser. Du bestemmer når spillet starter.','intro'));
+      box.append(button('Vis alle klassekoder',showClassCodes,'secondary'));
       const name=field('Klassenavn',s.battle.class_name,()=>{});name.querySelector('input').maxLength=80;
       box.append(group(name,button('Lagre klassenavn',()=>battleAction('rename',{name:name.querySelector('input').value}),'secondary')));
       const peers=s.battle.classes.filter(c=>c.id!=='main');
@@ -855,7 +857,32 @@
       }
       return box;
     }
+    function showClassCodes(){
+      if(classCodesDialog||!state?.battle||state.state!=='LOBBY')return;
+      const opener=document.activeElement,dialog=el('dialog',undefined,'class-codes-dialog');
+      const header=el('div',undefined,'class-codes-header'),title=el('h2','Velg din klasse');title.id='class-codes-title';
+      dialog.setAttribute('aria-labelledby',title.id);
+      header.append(title,button('Tilbake til lobbyen',()=>dialog.close(),'secondary'));
+      const instructions=el('div',undefined,'class-codes-instructions'),website=link('quiz.munchboka.no','https://quiz.munchboka.no/');
+      website.className='class-codes-site';website.target='_blank';website.rel='noopener';
+      instructions.append(el('span','Bli med på'),website,el('span','Bruk koden til din klasse.'));
+      dialog.append(header,instructions,el('div',undefined,'class-codes-grid'));
+      classCodesDialog=dialog;classCodesRendered='';document.body.append(dialog);updateClassCodes(state);dialog.showModal();
+      dialog.addEventListener('close',()=>{dialog.remove();classCodesDialog=null;classCodesRendered='';if(opener?.isConnected)opener.focus();else stage.querySelector('button')?.focus();},{once:true});
+    }
+    function updateClassCodes(s){
+      if(!classCodesDialog)return;
+      if(!s.battle||s.state!=='LOBBY'){classCodesDialog.close();return;}
+      const entries=s.battle.join_codes||[],key=JSON.stringify(entries);if(key===classCodesRendered)return;classCodesRendered=key;
+      const grid=classCodesDialog.querySelector('.class-codes-grid');grid.replaceChildren();
+      for(const entry of entries){
+        const tile=el('section',undefined,'class-code-tile');tile.dataset.classId=entry.id;
+        tile.append(el('h3',entry.name),el('span','Spillkode','class-code-label'),el('strong',entry.pin,'class-code-pin'),el('p',`${entry.count} ${entry.count===1?'deltaker':'deltakere'} har blitt med`,'hint'));
+        grid.append(tile);
+      }
+    }
     function updateBattle(s) {
+      updateClassCodes(s);
       battleLive.hidden=!s.battle;if(!s.battle)return;
       const key=s.state+JSON.stringify(s.battle);if(key===battleRendered)return;battleRendered=key;
       const expanded=new Set([...battleScores.querySelectorAll('details[open]')].map(d=>d.dataset.className));

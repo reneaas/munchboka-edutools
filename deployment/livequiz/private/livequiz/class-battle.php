@@ -125,6 +125,11 @@ function lq_battle_payload(PDO $db,array $room,array $state,?array $player,bool 
     $state['battle']=['classes'=>$rows,'class_id'=>$mine,'class_name'=>$battle['classes'][$mine]['name'] ?? '', 'locked'=>$battle['locked'],'cohost'=>$class!==null];
     $state['leaderboard']=$rows;
     if($host){
+        $counts=array_column($rows,'count','id');
+        $state['battle']['join_codes']=[];
+        foreach($battle['classes'] as $cid=>$entry){
+            $state['battle']['join_codes'][]=['id'=>$cid,'name'=>$entry['name'],'pin'=>$entry['pin'],'count'=>$counts[$cid] ?? 0];
+        }
         $state['battle']['results']=$details;
         if($room['phase']==='finished')$state['battle']['mvps']=$mvps;
         $state['battle']['music']=lq_battle_music($db,$room,$content);

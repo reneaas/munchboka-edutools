@@ -33,6 +33,9 @@ check(array_column(lq_battle_state($db,$rid,$inviteB)['battle']['classes'],'read
 $ready(false);check(!array_column(lq_state($db,$rid,1,'',true)['battle']['classes'],'ready','id')[$b['class']],'ready can be undone');
 rejects(fn()=>$manage('ready',['ready'=>true]),'main class has no ready action');
 $mainLobby=lq_state($db,$rid,1,'',true);
+check(count($mainLobby['battle']['join_codes'])===4,'host display includes every class');
+check($mainLobby['battle']['join_codes']===$bs['battle']['join_codes'],'co-host sees the same class codes');
+check(array_column($mainLobby['battle']['join_codes'],'pin','id')[$b['class']]===$bs['pin'],'display preserves leading zero in class code');
 check($mainLobby['battle']['music']===$bs['battle']['music'],'shared lobby music survives polling');
 check($mainLobby['battle']['invitations'][0]['class_name']==='Class B','accepted invitation identifies class');
 $oldPin='12345678';
@@ -47,6 +50,8 @@ foreach([[$room['pin'],3,'A'],[$bs['pin'],2,'B'],[$cs['pin'],1,'C']] as [$pin,$n
  for($i=0;$i<$n;$i++){$token=bin2hex(random_bytes(32));lq_join($db,$pin,$class.$i,$token);$tokens[$class][]=$token;$pids[$class][]=lq_player($db,$rid,$token)['id'];}
 }
 $foreign=$pids['A'][0];
+check(!isset(lq_state($db,$rid,0,$tokens['A'][0],false)['battle']['join_codes']),'all class codes are host-only');
+check(array_column(lq_state($db,$rid,1,'',true)['battle']['join_codes'],'count','name')['Class A']===3,'tile counts reflect joined students');
 rejects(fn()=>lq_battle_state($db,$rid,$tokens['A'][0]),'student token grants no co-host privileges');
 rejects(fn()=>lq_battle_manage($db,0,['room'=>$rid,'command'=>'kick','player'=>$foreign],'',$inviteB),'co-host cannot kick another class');
 rejects(fn()=>lq_join($db,$bs['pin'],'Switch class',$tokens['A'][0]),'student cannot change class');

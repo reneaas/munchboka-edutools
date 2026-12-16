@@ -41,6 +41,12 @@ codes start with zero, which must be included. Existing eight-digit codes remain
 valid for their current sessions. Reopening an invitation resumes the same
 class rather than creating another. Invitations are for teachers, not students.
 
+For classes sharing one room, choose **Vis alle klassekoder** in the host or
+co-host lobby. A responsive tile display shows every class name, student code
+(including leading zeroes), and live participant count. **Tilbake til lobbyen**
+or Escape restores the ordinary lobby. The display closes automatically when
+play starts. Class-code lists are sent only to hosts, not students.
+
 New invitations remain in a numbered list after refresh, with individual copy
 buttons, accepted class names, and revocation for unused links. Only the main
 host receives the recoverable links; co-host and student payloads omit them.

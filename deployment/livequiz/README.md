@@ -77,6 +77,20 @@ co-host lobby. A responsive tile display shows every class name, student code
 or Escape restores the ordinary lobby. The display closes automatically when
 play starts. Class-code lists are sent only to hosts, not students.
 
+During play, hosts and co-hosts have a quiet **Klassekoder** button beside the
+game controls. It opens a compact list of class names and codes, closed with
+**Lukk** or Escape. Polling leaves it open; a game phase change closes it so the
+next screen remains accessible. Opening the list does not pause or reset the timer.
+Disconnected students can enter their original class code in the same browser
+tab to resume their existing participant session, class and score. The session
+is stored in sessionStorage; a new tab/device or cleared storage cannot recover
+that identity by code and nickname alone. Class roster locks remain enforced.
+
+Validation: `tests/class-battle.php` and `tests/class-battle-browser.cjs` cover
+host-only code access, mobile layout, unchanged deadlines, and code-based rejoining
+with the original class and score. This UI change requires deploying `public/app.js`
+and `public/app.css`; no database migration is required.
+
 New invitations remain in a numbered list after refresh, with individual copy
 buttons, accepted class names, and revocation for unused links. Only the main
 host receives the recoverable links; co-host and student payloads omit them.

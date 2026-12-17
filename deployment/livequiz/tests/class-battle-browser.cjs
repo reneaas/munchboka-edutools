@@ -115,6 +115,21 @@ const assert=require('node:assert/strict');
   await main.getByRole('button',{name:'Start første spørsmål',exact:true}).click();
   await Promise.all([main,b.page,c.page,...students.map(s=>s.page)].map(p=>wait(p,'QUESTION_ACTIVE')));
   assert.equal(await c.page.locator('.class-codes-dialog').count(),0,'code display closes when the game starts');
+  for(const teacher of [main,b.page]){
+   const beforeCodes=await state(teacher);
+   await teacher.getByRole('button',{name:'Klassekoder',exact:true}).click();
+   const codes=teacher.getByRole('dialog',{name:'Klassekoder',exact:true});await codes.waitFor();
+   assert.deepEqual(await codes.locator('dt').allTextContents(),['Class A','Class B','Empty class','Class C']);
+   assert.deepEqual(await codes.locator('dd').allTextContents(),[codeA,b.code,d.code,c.code]);
+   await teacher.waitForResponse(r=>r.url().includes('api=state'));
+   assert.equal(await codes.isVisible(),true);
+   assert.equal((await state(teacher)).deadline,beforeCodes.deadline,'showing codes does not pause or reset the timer');
+   await teacher.setViewportSize({width:390,height:844});
+   assert.equal(await codes.evaluate(d=>d.scrollWidth<=d.clientWidth),true);
+   await teacher.keyboard.press('Escape');await codes.waitFor({state:'detached'});
+   await teacher.setViewportSize({width:1280,height:900});
+  }
+  assert.equal(await students[0].page.getByRole('button',{name:'Klassekoder',exact:true}).count(),0);
   const initial=await Promise.all([main,b.page,c.page].map(state));
   for(const s of initial)assert.deepEqual(s.battle.music,initial[0].battle.music);
   const sources=await Promise.all([main,b.page,c.page].map(p=>p.evaluate(()=>window.__audios[0].src)));
@@ -133,6 +148,17 @@ const assert=require('node:assert/strict');
    await Promise.all([main,b.page,c.page].map(p=>wait(p,'QUESTION_RESULTS')));
    const standings=await Promise.all([main,b.page,c.page].map(state));assert.deepEqual(standings[0].battle.classes,standings[1].battle.classes);assert.deepEqual(standings[0].battle.classes,standings[2].battle.classes);
    assert.equal(standings[0].battle.classes[0].name,'Class B');
+   if(question===0){
+    const student=students.find(s=>s.className==='Class B'),previous=await state(student.page);
+    await student.page.goto(base+'/?pin='+b.code);
+    await student.page.getByLabel('Kallenavn').fill('Class B '+student.index);
+    await student.page.getByRole('button',{name:'Bli med',exact:true}).click();await wait(student.page,'QUESTION_RESULTS');
+    const rejoined=await state(student.page);
+    assert.equal(rejoined.battle.class_id,previous.battle.class_id);
+    assert.equal(rejoined.points,previous.points);assert.ok(previous.points>0);
+    assert.equal(rejoined.players,previous.players);
+   }
+
    await main.getByRole('button',{name:'Vis leaderboard',exact:true}).click();await wait(b.page,'LEADERBOARD');
    await main.getByRole('button',{name:question===0?'Neste spørsmål':'Vis sluttresultat',exact:true}).click();
    await Promise.all([main,b.page,c.page,...students.map(s=>s.page)].map(p=>wait(p,question===0?'QUESTION_ACTIVE':'QUIZ_FINISHED')));

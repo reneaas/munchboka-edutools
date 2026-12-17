@@ -919,6 +919,16 @@
       }
       return box;
     }
+    function showReconnectCodes(){
+      if(classCodesDialog||!host||!state?.battle?.join_codes)return;
+      const opener=document.activeElement,dialog=el('dialog',undefined,'organization-dialog class-reconnect-codes');
+      const title=el('h2','Klassekoder');title.id='class-reconnect-title';dialog.setAttribute('aria-labelledby',title.id);
+      const list=el('dl',undefined,'class-reconnect-list');
+      for(const entry of state.battle.join_codes)list.append(el('dt',entry.name),el('dd',entry.pin));
+      dialog.append(title,list,button('Lukk',()=>dialog.close(),'quiet'));
+      classCodesDialog=dialog;document.body.append(dialog);dialog.showModal();
+      dialog.addEventListener('close',()=>{dialog.remove();if(classCodesDialog===dialog)classCodesDialog=null;if(opener?.isConnected)opener.focus();},{once:true});
+    }
     function showClassCodes(){
       if(classCodesDialog||!state?.battle||state.state!=='LOBBY')return;
       const opener=document.activeElement,dialog=el('dialog',undefined,'class-codes-dialog');
@@ -933,7 +943,7 @@
       dialog.addEventListener('close',()=>{dialog.remove();classCodesDialog=null;classCodesRendered='';if(opener?.isConnected)opener.focus();else stage.querySelector('button')?.focus();},{once:true});
     }
     function updateClassCodes(s){
-      if(!classCodesDialog)return;
+      if(!classCodesDialog||classCodesDialog.classList.contains('class-reconnect-codes'))return;
       if(!s.battle||s.state!=='LOBBY'){classCodesDialog.close();return;}
       const entries=s.battle.join_codes||[],key=JSON.stringify(entries);if(key===classCodesRendered)return;classCodesRendered=key;
       const grid=classCodesDialog.querySelector('.class-codes-grid');grid.replaceChildren();
@@ -1173,6 +1183,7 @@
       if(state&&s.version===state.version&&s.state==='LIGHTNING_ACTIVE'&&(s.progress??0)<(state.progress??0))return;
       if(state&&s.version===state.version&&!['LIGHTNING_ACTIVE','RACE_ACTIVE'].includes(s.state)&&state.submitted)s.submitted=true;
       if(lobbyCount){const classCount=s.battle?s.battle.classes.find(c=>c.id===s.battle.class_id)?.count||0:s.players;const count=String(classCount),label=classCount===1?'deltaker har blitt med':'deltakere har blitt med';if(lobbyCountValue.textContent!==count)lobbyCountValue.textContent=count;if(lobbyCountLabel.textContent!==label)lobbyCountLabel.textContent=label;}
+      if(state?.state!==s.state&&classCodesDialog?.classList.contains('class-reconnect-codes'))classCodesDialog.close();
       const previousState=state?.state;state=s;updateBattle(s);if(s.battle&&previousState!==s.state)battleLive.open=['LOBBY','QUIZ_FINISHED'].includes(s.state);if(joinPin&&joinPin.textContent!==s.pin){joinPin.textContent=s.pin;const url=new URL('./',location.href);url.searchParams.set('pin',s.pin);const qr=qrcode(0,'M');qr.addData(url.href);qr.make();joinQr.src=qr.createDataURL(6,24);}heading.textContent=s.title;meta.textContent=(s.my_team?`${myTeamName(s)} · `:'')+`${s.players} deltakere · ${s.answers} svar`+(s.index>=0&&!host?` · Spørsmål ${Math.min(s.index+1,s.total)} av ${s.total}`:'');
       if(!host&&s.state==='QUESTION_RESULTS')meta.textContent=(s.my_team?`${myTeamName(s)} · `:'')+`Spørsmål ${s.index+1} av ${s.total}`;
       if(['race','quizlet'].includes(s.game))meta.textContent=(s.my_team?`${myTeamName(s)} · `:'')+(s.game==='quizlet'?'Quizlet-like':'Quiz Race');
@@ -1188,6 +1199,7 @@
       if(canControl&&['QUIZ_FINISHED','RACE_FINISHED','LIGHTNING_FINISHED'].includes(s.state))controls.append(button('Spill igjen med samme spillere',control('restart'),'secondary'));
       if(canControl&&(s.teams?.length||s.has_retained_teams)&&['QUIZ_FINISHED','RACE_FINISHED','LIGHTNING_FINISHED'].includes(s.state))controls.append(button('Spill igjen med samme lag',control('restart',{keep_teams:true}),'secondary'));
       if(canControl&&s.state!=='QUIZ_FINISHED')controls.append(button('Avslutt spillet',control('finish'),'quiet'));
+      if(host&&s.battle&&s.state!=='LOBBY')controls.append(button('Klassekoder',showReconnectCodes,'quiet'));
       if(s.state==='WAITING_LOBBY'){stage.append(el('h2','Du er i lobbyen'),el('p','Spillet er i gang eller avsluttet. Du blir med automatisk når læreren starter neste spill.'));}
       else if(s.state==='LOBBY'){
         stage.append(ruleList(s.game==='quizlet'?[

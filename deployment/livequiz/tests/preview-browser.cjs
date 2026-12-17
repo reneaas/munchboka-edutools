@@ -16,7 +16,7 @@ const assert=require('node:assert/strict');
   return(await(await fetch('index.php?api=save',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({content:{title:'Whole quiz preview fixture',questions:[q,{...q,type:'multi',prompt:'Second',code:'',image:null,youtube:'dQw4w9WgXcQ',correct:[1,3]},{...q,type:'text',prompt:'Third',image:null,code:'',options:[],correct:[],accepted:['four','4']}]}})})).json());
  });
  const gameplay=[];page.on('request',r=>{if(/[?&]api=(create|join|control|state|answer|race-answer|lightning-answer)(?:&|$)/.test(r.url()))gameplay.push(r.url());});
- await page.goto(base+'/?edit='+quiz.id);await page.getByLabel('Spørsmål',{exact:true}).first().fill('Unsaved $2+2$');
+ await page.goto(base+'/?edit='+quiz.id);await page.getByRole('button',{name:'Utvid spørsmål 1',exact:true}).click();await page.getByLabel('Spørsmål',{exact:true}).first().fill('Unsaved $2+2$');
  assert.equal(await page.getByRole('button',{name:'Vis quizoversikt',exact:true}).count(),0);
  await page.getByRole('button',{name:'Forhåndsvis hele quizen',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Vis alle spørsmål i rutenett',exact:true}).locator('svg rect').count(),4);
@@ -73,6 +73,9 @@ const assert=require('node:assert/strict');
 
  for(const viewport of [{width:1920,height:1080},{width:390,height:844}]){await page.setViewportSize(viewport);await page.waitForTimeout(100);const box=await modal.boundingBox();assert.ok(box.x>=15&&box.y>=15&&box.x+box.width<=viewport.width-15&&box.y+box.height<=viewport.height-15);await page.screenshot({path:`/tmp/livequiz-preview-${viewport.width}.png`});}
  await modal.getByRole('button',{name:'Neste',exact:true}).click();await modal.locator('iframe').waitFor({state:'attached'});assert.equal(await modal.locator('.option-card.correct').count(),2);
+ await modal.getByRole('slider',{name:'Videovolum'}).press('ArrowRight');
+ assert.equal(await modal.getByRole('slider',{name:'Videovolum'}).inputValue(),'51');
+ await modal.getByRole('heading',{name:'Spørsmål 2 av 3',exact:true}).waitFor();
  await modal.getByRole('button',{name:'Neste',exact:true}).click();await modal.getByText('Godkjente svar: four · 4').waitFor();assert.equal(await modal.locator('iframe').count(),0);assert.equal(await modal.getByRole('button',{name:'Neste',exact:true}).isDisabled(),true);
  await modal.getByLabel('Gå til spørsmål').selectOption('0');await modal.getByRole('heading',{name:'Spørsmål 1 av 3',exact:true}).waitFor();await modal.getByRole('button',{name:'Lukk forhåndsvisning',exact:true}).click();
  assert.equal(await page.getByLabel('Spørsmål',{exact:true}).first().inputValue(),'Unsaved $2+2$');await page.getByText('Lagret på nett',{exact:true}).waitFor();

@@ -497,12 +497,22 @@ from the deployed quiz music folder. Music also plays during the Lightning Round
   treated equally for numeric answers; no algebraic equivalence or tolerance).
 - Text, safe LaTeX via existing local KaTeX assets, literal code blocks, uploaded
   images via existing private Jeopardy media storage, and automatically loaded YouTube
-  embeds. Active questions request autoplay with sound; results do not restart playback.
+  embeds. Active questions request autoplay with the saved video audio settings; results do not restart playback.
   Each question can set “Start ved” as `1:30` or `90` seconds. Timestamped
   YouTube links populate this field automatically; an explicit field value wins.
   The offset is saved as `youtube_start` seconds (older questions default to zero)
   and applies to previews and live playback. Replay returns to that offset;
   pause/resume continues from the current position.
+  A compact **Videovolum** slider (0–100%) and **Demp video** / **Slå på videolyd**
+  button sit beside playback controls in previews and live games. First use starts
+  at 50%; volume and mute are remembered in localStorage independently of quiz music.
+  Settings are applied before playback and preserved through pause, replay and new
+  questions. Moving the slider unmutes; zero volume remains silent. Storage failures
+  do not block playback or changes for the current page. Class Battle teachers
+  control their own browser's video audio. `tests/youtube.cjs` verifies API calls,
+  persistence, mute/replay, slider bounds and mobile controls with a mocked API;
+  it does not verify sound output from real YouTube. Deploy `public/youtube.js` and
+  `public/app.css` for this change.
   Video fades in after four uninterrupted seconds in the YouTube PLAYING state,
   even when starting at a nonzero offset. Pausing or buffering resets this delay.
   Buffering, pause and end hide it immediately and reset the reveal timer. Pointer

@@ -201,7 +201,7 @@ const assert = require('node:assert/strict');
  assert.equal(video.origin + video.pathname,'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
  assert.equal(video.searchParams.get('autoplay'),'0'); // API starts playback after listeners are ready.
  assert.equal(await t.evaluate(()=>window.__ytPlayers.at(-1).state),1);
- assert.equal(video.searchParams.get('mute'),'0');
+ assert.equal(video.searchParams.get('mute'),'1'); // Saved audio settings are applied before API playback.
  assert.equal(video.searchParams.get('cc_load_policy'),'0');
  assert.match(await t.locator('iframe').getAttribute('allow'),/autoplay/);
  const initialVideo = await t.locator('iframe').elementHandle();

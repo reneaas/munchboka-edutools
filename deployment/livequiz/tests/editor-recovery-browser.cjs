@@ -42,7 +42,8 @@ const assert = require('node:assert/strict');
     // Expired authentication retains the draft and resumes after same-account login.
     await context.clearCookies();
     await page.getByLabel('Quizens tittel').fill('Expired session draft'); await save();
-    await page.getByRole('link',{name:'Logg inn i en ny fane'}).waitFor();
+    await page.getByText('Logg inn med samme konto i en ny fane, og kom tilbake hit.',{exact:false}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Logg inn i en ny fane'}).count(),0);
     assert.ok(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('Expired session draft'))));
     await login.goto(base + '/_test_login.php'); await save(); await saved(4);
     // Capture edits made while a successful request is in flight.

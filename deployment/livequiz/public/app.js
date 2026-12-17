@@ -433,8 +433,6 @@
     let draftKey = draftPrefix + (saved.id || 'new') + ':' + draftSuffix;
     const status = el('p', '', 'hint'); status.setAttribute('role','status');
     const readiness = el('p', '', 'hint'); readiness.setAttribute('role','status');
-    const loginLink = link('Logg inn i en ny fane', '?login=1');
-    loginLink.target = '_blank'; loginLink.rel = 'noopener'; loginLink.hidden = true;
     function persistDraft() {
       try {
         if (JSON.stringify(model) === baseline && !pendingSave) localStorage.removeItem(draftKey);
@@ -460,10 +458,9 @@
     async function refreshSession() {
       const session = await api('bootstrap');
       if (!session.uid || session.uid !== uid) {
-        loginLink.hidden = false;
         throw Object.assign(new Error('Logg inn med samme konto i en ny fane, og kom tilbake hit. Utkastet beholdes.'), {retryable:!session.uid});
       }
-      csrf = session.csrf; loginLink.hidden = true;
+      csrf = session.csrf;
     }
     async function editorRequest(action, data) {
       await refreshSession();
@@ -495,7 +492,6 @@
         history.replaceState(null,'','?edit='+r.id);
       } catch (e) {
         const retryable = e.retryable || ['TypeError','TimeoutError','AbortError'].includes(e.name);
-        if ([401,403].includes(e.status)) loginLink.hidden = false;
         if (retryable) {
           error(new Error(e.message + ' Lagring prøves igjen automatisk.'));
           retryWaiting = true;
@@ -522,7 +518,7 @@
     let collapseQuestionViews=[];
     const collapseAll=button('Skjul alle spørsmål',()=>{collapseQuestionViews.forEach(collapse=>collapse());},'secondary');
     const titleField = field('Quizens tittel', model.title, v => {model.title=v; changed();});
-    app.replaceChildren(el('p', 'QUIZVERKSTED', 'eyebrow'), el('h1', 'Et spørsmål om gangen'), group(save, start, collapseAll, button('Forhåndsvis hele quizen',()=>{if(uploads)throw new Error('Vent til bildet er lastet opp.');previewQuiz(model);},'secondary'), link('Mine quizer','?teacher=1'+(params.get('folder')?'&folder='+params.get('folder'):''))), status, loginLink, readiness,
+    app.replaceChildren(el('p', 'QUIZVERKSTED', 'eyebrow'), el('h1', 'Et spørsmål om gangen'), group(save, start, collapseAll, button('Forhåndsvis hele quizen',()=>{if(uploads)throw new Error('Vent til bildet er lastet opp.');previewQuiz(model);},'secondary'), link('Mine quizer','?teacher=1'+(params.get('folder')?'&folder='+params.get('folder'):''))), status, readiness,
       titleField, privacyLabel, el('p','Offentlige quizer kan finnes og spilles av alle uten konto. Privat skjuler quizen fra søk og slår av delingslenker når du lagrer. Allerede startet spill fortsetter.','hint'), el('p', 'Raske riktige svar: 1000 ved start, 500 halvveis, ned mot 0 ved fristen. YouTube-spørsmål gir full poengsum de første fire sekundene. Feil svar gir alltid 0.', 'hint'), el('p', 'Bruk $...$ eller $$...$$ for matematikk. Kode vises som tekst og kjøres ikke.', 'hint'), list);
     const selectedQuestions=new WeakSet();
     const selectionStatus=el('p','','hint');selectionStatus.setAttribute('role','status');

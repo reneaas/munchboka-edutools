@@ -524,9 +524,62 @@
     const titleField = field('Quizens tittel', model.title, v => {model.title=v; changed();});
     app.replaceChildren(el('p', 'QUIZVERKSTED', 'eyebrow'), el('h1', 'Et spørsmål om gangen'), group(save, start, collapseAll, button('Forhåndsvis hele quizen',()=>{if(uploads)throw new Error('Vent til bildet er lastet opp.');previewQuiz(model);},'secondary'), link('Mine quizer','?teacher=1'+(params.get('folder')?'&folder='+params.get('folder'):''))), status, loginLink, readiness,
       titleField, privacyLabel, el('p','Offentlige quizer kan finnes og spilles av alle uten konto. Privat skjuler quizen fra søk og slår av delingslenker når du lagrer. Allerede startet spill fortsetter.','hint'), el('p', 'Raske riktige svar: 1000 ved start, 500 halvveis, ned mot 0 ved fristen. YouTube-spørsmål gir full poengsum de første fire sekundene. Feil svar gir alltid 0.', 'hint'), el('p', 'Bruk $...$ eller $$...$$ for matematikk. Kode vises som tekst og kjøres ikke.', 'hint'), list);
-    const collapsedQuestions=new WeakSet();
+    const selectedQuestions=new WeakSet();
+    const selectionStatus=el('p','','hint');selectionStatus.setAttribute('role','status');
+    const copyStatus=el('p','','hint');copyStatus.setAttribute('role','status');
+    const selected=()=>model.questions.filter(q=>selectedQuestions.has(q));
+    const copySelected=button('Kopier valgte spørsmål',async()=>{
+      if(uploads)throw new Error('Vent til bildet er lastet opp.');
+      const questions=JSON.parse(JSON.stringify(selected()));
+      if(!questions.length)throw new Error('Velg minst ett spørsmål.');
+      const data=await api('library'),targets=data.quizzes.filter(q=>q.id!==saved.id);
+      if(!targets.length)throw new Error('Opprett en annen quiz på kontoen din først.');
+      const dialog=el('dialog',undefined,'organization-dialog'),form=el('form');
+      const label=el('label','Kopier til quiz'),destination=el('select');destination.required=true;destination.setAttribute('aria-label','Kopier til quiz');
+      destination.append(Object.assign(el('option','Velg quiz'),{value:''}));
+      const folders=new Map(data.folders.map(f=>[f.id,f]));
+      for(const q of targets){
+        const path=[];for(let f=folders.get(q.folder);f;f=folders.get(f.parent))path.unshift(f.name);
+        destination.append(Object.assign(el('option',[...path,q.title].join(' / ')),{value:q.id}));
+      }
+      label.append(destination);
+      const message=el('p','','modal-notice');message.setAttribute('role','alert');
+      const submit=el('button','Kopier spørsmål');submit.type='submit';
+      let request=null,busy=false;
+      const cancel=button('Avbryt',()=>dialog.close(),'quiet');
+      dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+      dialog.addEventListener('close',()=>{dialog.remove();copySelected.focus();},{once:true});
+      form.append(el('h2','Kopier valgte spørsmål'),el('p',`${questions.length} spørsmål legges til på slutten av quizen i samme rekkefølge som her.`),label,message,group(submit,cancel));
+      form.onsubmit=async event=>{
+        event.preventDefault();if(busy)return;
+        busy=true;submit.disabled=true;destination.disabled=true;cancel.disabled=true;message.textContent='';
+        try{
+          if(!request){
+            const target=await api('quiz',undefined,{id:destination.value});
+            if(target.content.questions.length+questions.length>50)throw new Error('Målquizen kan ha maks 50 spørsmål. Velg en annen quiz eller færre spørsmål.');
+            request={id:target.id,revision:target.revision,content:{...target.content,questions:[...target.content.questions,...questions]}};
+          }
+          // Keep the exact request after uncertain failures: save retries are idempotent.
+          await editorRequest('save',request);
+          copyStatus.replaceChildren(document.createTextNode(`${questions.length} spørsmål er kopiert. `),link('Åpne målquizen','?edit='+request.id));
+          dialog.close();
+        }catch(e){
+          const uncertain=e.retryable||['TypeError','TimeoutError','AbortError'].includes(e.name);
+          if(!uncertain)request=null;
+          message.textContent=e.message+(uncertain?' Prøv igjen for å bekrefte kopieringen.':'');
+          submit.textContent=uncertain?'Prøv igjen':'Kopier spørsmål';
+        }finally{busy=false;submit.disabled=false;destination.disabled=!!request;cancel.disabled=false;}
+      };
+      dialog.append(form);document.body.append(dialog);dialog.showModal();destination.focus();
+    },'secondary');
+    function updateSelection(){selectionStatus.textContent=`${selected().length} av ${model.questions.length} spørsmål valgt`;}
+    const selectionTools=el('section',undefined,'card');
+    selectionTools.append(group(button('Velg alle spørsmål',()=>{model.questions.forEach(q=>selectedQuestions.add(q));renderQuestions();},'quiet'),button('Fjern alle valg',()=>{model.questions.forEach(q=>selectedQuestions.delete(q));renderQuestions();},'quiet'),copySelected),selectionStatus,copyStatus);
+    list.before(selectionTools);
+    const collapsedQuestions=new WeakSet(saved.revision ? model.questions : []);
     function renderQuestions() {
       collapseQuestionViews=[];
+      updateSelection();
       list.replaceChildren();
       model.questions.forEach((q,index) => {
         const section=el('section',undefined,'card question-editor'),card=el('div',undefined,'question-editor-body');
@@ -546,6 +599,8 @@
           if(collapsed)summary.replaceChildren(rich(q.prompt||'Uten spørsmålstekst'));
         }
         collapseQuestionViews.push(()=>{collapsedQuestions.add(q);updateCollapsed();});
+        const selectionLabel=el('label','Velg spørsmål '+(index+1)),selection=el('input');selection.type='checkbox';selection.checked=selectedQuestions.has(q);
+        selection.onchange=()=>{if(selection.checked)selectedQuestions.add(q);else selectedQuestions.delete(q);updateSelection();};selectionLabel.prepend(selection);heading.append(selectionLabel);
         heading.append(el('h2','Spørsmål '+(index+1)),el('p',questionReady(q)?'Klar til spill':'Uferdig · hoppes over i spillet','hint question-draft-status'),toggle);section.append(heading,summary,card);updateCollapsed();
         const positionLabel=el('label','Flytt til plass'),position=el('select');position.setAttribute('aria-label','Flytt til plass');
         for(let i=0;i<model.questions.length;i++){const option=el('option',String(i+1));option.value=String(i);position.append(option);}

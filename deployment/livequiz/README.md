@@ -5,6 +5,29 @@ Uses PHP 8.4 and the **existing Jeopardy MySQL database**. No second database,
 WebSocket subscription, Node server or build step is required on the host.
 Deployment status is recorded at the end of this file.
 
+## Copy selected questions (local implementation)
+
+Existing questions start collapsed when opening a saved quiz; newly added questions
+and the first question in a new quiz start expanded. Use **Utvid** to edit a question.
+
+In the quiz editor, toggle **Velg spørsmål** on individual questions, or use
+**Velg alle spørsmål** and **Fjern alle valg**. Selection stays with each question
+when it is moved or collapsed. Choose **Kopier valgte spørsmål**, pick another
+quiz from your account (including quizzes in folders), and choose **Kopier spørsmål**.
+The selected questions, including current edits, are appended in their current
+order. Existing target questions and privacy settings are preserved. The total
+must stay within the existing 50-question limit.
+
+This uses the existing authenticated, revision-checked save API and its exact
+request retry support. A concurrent target edit produces a conflict instead of
+being overwritten. After an uncertain response, **Prøv igjen** resends the same
+request to avoid appending twice. No database migration is required.
+
+Validation: `tests/copy-questions-browser.cjs` uses the isolated browser fixture
+below to check selection, append order, current edits, privacy, capacity, retry
+and concurrent-edit behavior, and mobile layout. Deploy `public/app.js` to release
+this feature.
+
 ## Quiz administration
 
 The verified account `reasa008@osloskolen.no` is the site administrator. After

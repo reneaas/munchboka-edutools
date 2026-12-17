@@ -584,6 +584,7 @@
       model.questions.forEach((q,index) => {
         const section=el('section',undefined,'card question-editor'),card=el('div',undefined,'question-editor-body');
         const summary=el('div',undefined,'question-editor-summary'),heading=el('div',undefined,'question-editor-heading');
+        const questionType=el('p',({single:'Flervalg · ett riktig svar',multi:'Flervalg · flere riktige svar',text:'Skriv inn svaret',sort:'Sorter alternativene'})[q.type],'hint question-type-label');
         card.id='question-editor-body-'+index;
         const toggle=button('',()=>{
           if(collapsedQuestions.has(q))collapsedQuestions.delete(q);else collapsedQuestions.add(q);
@@ -592,7 +593,7 @@
         },'secondary');
         toggle.setAttribute('aria-controls',card.id);
         function updateCollapsed(){
-          const collapsed=collapsedQuestions.has(q);card.hidden=collapsed;summary.hidden=!collapsed;
+          const collapsed=collapsedQuestions.has(q);card.hidden=collapsed;summary.hidden=!collapsed;questionType.hidden=!collapsed;
           toggle.textContent=collapsed?'Utvid':'Skjul detaljer';
           toggle.setAttribute('aria-label',(collapsed?'Utvid spørsmål ':'Skjul detaljer for spørsmål ')+(index+1));
           toggle.setAttribute('aria-expanded',String(!collapsed));
@@ -601,7 +602,7 @@
         collapseQuestionViews.push(()=>{collapsedQuestions.add(q);updateCollapsed();});
         const selectionLabel=el('label','Velg spørsmål '+(index+1)),selection=el('input');selection.type='checkbox';selection.checked=selectedQuestions.has(q);
         selection.onchange=()=>{if(selection.checked)selectedQuestions.add(q);else selectedQuestions.delete(q);updateSelection();};selectionLabel.prepend(selection);heading.append(selectionLabel);
-        heading.append(el('h2','Spørsmål '+(index+1)),el('p',questionReady(q)?'Klar til spill':'Uferdig · hoppes over i spillet','hint question-draft-status'),toggle);section.append(heading,summary,card);updateCollapsed();
+        heading.append(el('h2','Spørsmål '+(index+1)),questionType,el('p',questionReady(q)?'Klar til spill':'Uferdig · hoppes over i spillet','hint question-draft-status'),toggle);section.append(heading,summary,card);updateCollapsed();
         const positionLabel=el('label','Flytt til plass'),position=el('select');position.setAttribute('aria-label','Flytt til plass');
         for(let i=0;i<model.questions.length;i++){const option=el('option',String(i+1));option.value=String(i);position.append(option);}
         position.value=String(index);position.disabled=model.questions.length<2;positionLabel.append(position);

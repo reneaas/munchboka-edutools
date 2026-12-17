@@ -16,6 +16,7 @@ const assert=require('node:assert/strict');
  const cards=page.locator('.question-editor');await cards.nth(2).waitFor();
  assert.equal(await cards.locator('.question-editor-body:visible').count(),0);
  assert.deepEqual(await cards.locator('.question-editor-summary').allTextContents(),['First','Second','Third']);
+ assert.deepEqual(await cards.locator('.question-type-label:visible').allTextContents(),['Flervalg · ett riktig svar','Flervalg · ett riktig svar','Skriv inn svaret']);
  await cards.nth(0).getByRole('button',{name:'Utvid spørsmål 1',exact:true}).click();
  // Preserve an unsaved edit while moving first to last, then last to first.
  await cards.nth(0).getByLabel('Spørsmål',{exact:true}).fill('Edited first');
